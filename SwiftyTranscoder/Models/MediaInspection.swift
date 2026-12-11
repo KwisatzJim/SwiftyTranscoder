@@ -51,6 +51,7 @@ struct MediaStream: Decodable, Identifiable, Sendable {
     var colorSpace: String?
     var colorTransfer: String?
     var colorPrimaries: String?
+    var sampleAspectRatio: String?
     let averageFrameRate: String?
     let duration: String?
     let numberOfFrames: String?
@@ -60,6 +61,9 @@ struct MediaStream: Decodable, Identifiable, Sendable {
     let bitRate: String?
     let tags: [String: String]?
     let disposition: StreamDisposition?
+
+    // Set only by the full timestamp check, never trusted from probe JSON.
+    var hasVerifiedConstantFrameTiming = false
 
     var colorInspectionNote: String?
     var sideDataList: [ColorSideData]?
@@ -82,6 +86,7 @@ struct MediaStream: Decodable, Identifiable, Sendable {
         colorTransfer: String?,
         colorPrimaries: String?,
         averageFrameRate: String?,
+        sampleAspectRatio: String? = nil,
         numberOfFrames: String? = nil,
         duration: String? = nil,
         channels: Int?,
@@ -104,6 +109,7 @@ struct MediaStream: Decodable, Identifiable, Sendable {
         self.colorSpace = colorSpace
         self.colorTransfer = colorTransfer
         self.colorPrimaries = colorPrimaries
+        self.sampleAspectRatio = sampleAspectRatio
         self.averageFrameRate = averageFrameRate
         self.duration = duration
         self.numberOfFrames = numberOfFrames
@@ -128,6 +134,7 @@ struct MediaStream: Decodable, Identifiable, Sendable {
         case colorSpace = "color_space"
         case colorTransfer = "color_transfer"
         case colorPrimaries = "color_primaries"
+        case sampleAspectRatio = "sample_aspect_ratio"
         case averageFrameRate = "avg_frame_rate"
         case numberOfFrames = "nb_frames"
         case channelLayout = "channel_layout"

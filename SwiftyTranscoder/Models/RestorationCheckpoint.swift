@@ -17,6 +17,7 @@ struct RestorationCheckpointIdentity: Codable, Equatable, Sendable {
             "method": plan.method.rawValue,
             "sourceWidth": plan.sourceWidth, "sourceHeight": plan.sourceHeight,
             "outputWidth": plan.outputWidth, "outputHeight": plan.outputHeight,
+            "outputSampleAspectRatio": plan.outputSampleAspectRatio,
             "frameRate": plan.frameRate, "frames": request.totalFrameCount,
             "duration": request.durationSeconds,
             "colorRange": plan.colorRange, "colorSpace": plan.colorSpace,

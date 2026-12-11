@@ -95,6 +95,8 @@ done
 "$ffmpeg_path" -hide_banner -version | grep -q '^ffmpeg version 9\.0\.2'
 "$ffprobe_path" -hide_banner -version | grep -q '^ffprobe version 9\.0\.2'
 "$ffmpeg_path" -hide_banner -filters | grep -q ' subtitles '
+"$ffmpeg_path" -hide_banner -filters | grep -q ' setsar '
+"$ffmpeg_path" -hide_banner -filters | grep -q ' setpts '
 "$ffmpeg_path" -hide_banner -encoders | grep -q 'hevc_videotoolbox'
 "$ffmpeg_path" -hide_banner -encoders | grep -q ' png '
 "$ffmpeg_path" -hide_banner -decoders | grep -q ' png '

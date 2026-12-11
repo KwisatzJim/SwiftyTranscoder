@@ -2,6 +2,16 @@ import Testing
 @testable import SwiftyTranscoderCore
 
 struct RestorationPlanTests {
+    @Test func refusesUnverifiedTiming() {
+        var video = eligibleVideo()
+        video.hasVerifiedConstantFrameTiming = false
+        guard case .unavailable(let reason) = RestorationPlanner().plan(for: inspection(video: video)) else {
+            Issue.record("Unverified timing must be refused")
+            return
+        }
+        #expect(reason.contains("verified constant frame timing"))
+    }
+
     @Test func plansProvenSDSourceAtExactTwoTimesScale() {
         let result = RestorationPlanner().plan(for: inspection(video: eligibleVideo(width: 624, height: 352)))
         guard case .eligible(let plan) = result else {

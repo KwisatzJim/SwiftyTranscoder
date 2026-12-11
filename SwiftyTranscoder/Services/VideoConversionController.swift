@@ -1,10 +1,19 @@
 import Foundation
+import Combine
 
 @MainActor
 final class VideoConversionController: ObservableObject {
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var progress = 0.0
     @Published private(set) var estimatedRemainingSeconds: TimeInterval?
+
+    private let inspectOutput: @Sendable (URL) async throws -> MediaInspection
+
+    init(inspectOutput: @escaping @Sendable (URL) async throws -> MediaInspection = {
+        try await MediaProbe().inspect($0)
+    }) {
+        self.inspectOutput = inspectOutput
+    }
 
     private var process: Process?
     private var activeCommand: VideoConversionCommand?
@@ -113,10 +122,10 @@ final class VideoConversionController: ObservableObject {
     }
 
     func cancel() {
-        guard isActive, let process else { return }
+        guard isActive else { return }
         cancellationRequested = true
         phase = .cancelling
-        process.terminate()
+        process?.terminate()
     }
 
     func reset() {
@@ -189,7 +198,11 @@ final class VideoConversionController: ObservableObject {
         }
 
         do {
-            let outputInspection = try await MediaProbe().inspect(command.partialOutputURL)
+            let outputInspection = try await inspectOutput(command.partialOutputURL)
+            guard !cancellationRequested else {
+                phase = .cancelled(partialOutput: existingPartialURL(command.partialOutputURL))
+                return
+            }
             try validate(
                 outputInspection,
                 expectedVideo: expectedVideo,
@@ -218,6 +231,10 @@ final class VideoConversionController: ObservableObject {
             progress = 1
             phase = .completed(output: command.finalOutputURL)
         } catch {
+            if cancellationRequested {
+                phase = .cancelled(partialOutput: existingPartialURL(command.partialOutputURL))
+                return
+            }
             phase = .failed(
                 "Output validation failed: \(error.localizedDescription)",
                 partialOutput: existingPartialURL(command.partialOutputURL)

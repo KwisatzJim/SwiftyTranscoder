@@ -29,7 +29,7 @@ struct FullVideoRestorationPipelineFactoryTests {
         let source = project.appendingPathComponent(".build/milestone108-dimensions/inputs/Pilot-HD.mp4")
         let helpers = project.appendingPathComponent(".build/Milestone101DerivedData/Build/Products/Debug/SwiftyTranscoder.app/Contents/Helpers")
         let ffprobe = helpers.appendingPathComponent("ffprobe")
-        let inspection = try probe(source, with: ffprobe)
+        let inspection = try await MediaProbe(bundleURL: ffprobe.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()).inspect(source)
         guard case .eligible(let plan) = RestorationPlanner().plan(for: inspection) else {
             Issue.record("The HD fixture must be eligible for restoration.")
             return

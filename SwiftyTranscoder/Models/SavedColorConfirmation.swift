@@ -9,7 +9,9 @@ struct ColorConfirmationIdentity: Codable, Equatable, Sendable {
     let sha256: String
 
     static func read(_ source: URL) async throws -> Self {
-        try await Task.detached(priority: .utility) {
+        try Task.checkCancellation()
+        let worker = Task.detached(priority: .utility) {
+            try Task.checkCancellation()
             let access = source.startAccessingSecurityScopedResource()
             defer { if access { source.stopAccessingSecurityScopedResource() } }
             let url = source.resolvingSymlinksInPath().standardizedFileURL
@@ -24,6 +26,7 @@ struct ColorConfirmationIdentity: Codable, Equatable, Sendable {
                 try Task.checkCancellation()
                 hash.update(data: data)
             }
+            try Task.checkCancellation()
             let after = try FileManager.default.attributesOfItem(atPath: url.path)
             guard size == after[.size] as? NSNumber,
                   modified == after[.modificationDate] as? Date,
@@ -31,7 +34,14 @@ struct ColorConfirmationIdentity: Codable, Equatable, Sendable {
             return Self(path: url.path, size: size.uint64Value, modified: modified,
                         fileNumber: number.uint64Value,
                         sha256: hash.finalize().map { String(format: "%02x", $0) }.joined())
-        }.value
+        }
+        return try await withTaskCancellationHandler {
+            let identity = try await worker.value
+            try Task.checkCancellation()
+            return identity
+        } onCancel: {
+            worker.cancel()
+        }
     }
 
     enum IdentityError: Error { case unavailable, changed }

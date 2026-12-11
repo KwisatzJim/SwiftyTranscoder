@@ -37,6 +37,7 @@ struct ContentView: View {
     @State private var inspection: MediaInspection?
     @State private var isInspecting = false
     @State private var inspectionRequestID = UUID()
+    @State private var inspectionTask: Task<Void, Never>?
     @State private var selectionError: String?
     @State private var notificationError: String?
     @State private var queueIndexPendingRemoval: Int?
@@ -146,6 +147,7 @@ struct ContentView: View {
         } message: {
             Text(queueRemovalMessage)
         }
+        .onDisappear(perform: cancelInspection)
         .onChange(of: conversionController.phase) { _, phase in
             handleConversionPhaseChange(phase)
         }
@@ -917,13 +919,17 @@ struct ContentView: View {
     }
 
     private func inspect(_ source: URL) {
+        inspectionTask?.cancel()
         let requestID = UUID()
         inspectionRequestID = requestID
         isInspecting = true
 
-        Task {
+        inspectionTask = Task {
             defer {
-                if inspectionRequestID == requestID { isInspecting = false }
+                if inspectionRequestID == requestID {
+                    inspectionTask = nil
+                    isInspecting = false
+                }
             }
 
             do {
@@ -937,7 +943,7 @@ struct ContentView: View {
                 } else {
                     identity = nil
                 }
-                guard inspectionRequestID == requestID, selectedSource == source else { return }
+                guard !Task.isCancelled, inspectionRequestID == requestID, selectedSource == source else { return }
                 inspection = result
                 removeAudio = result.audioStreams.isEmpty
                 colorConfirmationIdentity = identity
@@ -953,11 +959,18 @@ struct ContentView: View {
                     ? .omit
                     : recommendedSelection
             } catch {
-                guard inspectionRequestID == requestID, selectedSource == source else { return }
+                guard !Task.isCancelled, inspectionRequestID == requestID, selectedSource == source else { return }
                 inspection = nil
                 selectionError = error.localizedDescription
             }
         }
+    }
+
+    private func cancelInspection() {
+        inspectionRequestID = UUID()
+        inspectionTask?.cancel()
+        inspectionTask = nil
+        isInspecting = false
     }
 
     private func saveCurrentDefaults() {
@@ -1164,8 +1177,7 @@ struct ContentView: View {
     private func restoreApprovedPlan(_ approved: ApprovedConversion) {
         selectedSource = approved.sourceURL
         // This snapshot may belong to a different queue item; never keep another file's identity.
-        inspectionRequestID = UUID()
-        isInspecting = false
+        cancelInspection()
         colorConfirmationIdentity = nil
         hasSavedColorConfirmation = false
         inspection = approved.inspection
@@ -1304,8 +1316,7 @@ struct ContentView: View {
         currentQueueIndex = index
         selectedSource = approved.sourceURL
         // This snapshot may belong to a different queue item; never keep another file's identity.
-        inspectionRequestID = UUID()
-        isInspecting = false
+        cancelInspection()
         colorConfirmationIdentity = nil
         hasSavedColorConfirmation = false
         inspection = approved.inspection

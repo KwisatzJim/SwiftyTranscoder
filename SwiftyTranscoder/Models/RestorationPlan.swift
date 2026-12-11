@@ -17,6 +17,7 @@ struct RestorationPlan: Equatable, Sendable {
     let colorSpace: String
     let colorTransfer: String
     let colorPrimaries: String
+    var outputSampleAspectRatio: String = "1:1"
 
     var scaleDescription: String {
         let scale = Double(outputWidth) / Double(sourceWidth)
@@ -61,6 +62,14 @@ struct RestorationPlanner: Sendable {
             return .unavailable("AI restoration requires identified limited-range SDR color metadata.")
         }
 
+        guard video.hasVerifiedConstantFrameTiming else {
+            return .unavailable("AI restoration requires verified constant frame timing. Variable or unverified frame timing is not supported; ordinary conversion is still available.")
+        }
+
+        guard let pixelAspect = PixelAspectRatio(video.sampleAspectRatio),
+              pixelAspect.numerator <= 1_000_000, pixelAspect.denominator <= 1_000_000 else {
+            return .unavailable("AI restoration requires valid pixel aspect ratio metadata.")
+        }
         let dimensions = outputDimensions(width: width, height: height)
         return .eligible(RestorationPlan(
             method: method,
@@ -72,7 +81,11 @@ struct RestorationPlanner: Sendable {
             colorRange: "tv",
             colorSpace: colorSpace,
             colorTransfer: colorTransfer,
-            colorPrimaries: colorPrimaries
+            colorPrimaries: colorPrimaries,
+            outputSampleAspectRatio: pixelAspect.outputRatio(
+                sourceWidth: width, sourceHeight: height,
+                outputWidth: dimensions.width, outputHeight: dimensions.height
+            )
         ))
     }
 

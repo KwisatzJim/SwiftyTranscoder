@@ -49,7 +49,7 @@ struct FastRestorationCandidateTests {
         try JSONSerialization.data(withJSONObject: timings, options: [.prettyPrinted, .sortedKeys])
             .write(to: review.appendingPathComponent("timings.json"))
 
-        let inspection = try probe(source, executable: ffprobe)
+        let inspection = try await MediaProbe(bundleURL: ffprobe.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()).inspect(source)
         guard case .eligible(let plan) = RestorationPlanner().plan(for: inspection) else {
             Issue.record("Pilot fixture must be eligible")
             return

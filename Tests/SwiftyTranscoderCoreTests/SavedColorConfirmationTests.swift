@@ -40,6 +40,15 @@ struct SavedColorConfirmationTests {
         #expect(!store.isConfirmed(changed))
     }
 
+    @Test func cancellationTakesPrecedenceBeforeOpeningTheSource() async {
+        let missing = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let read = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await ColorConfirmationIdentity.read(missing)
+        }
+        await #expect(throws: CancellationError.self) { try await read.value }
+    }
+
     @Test @MainActor func differentPathAndModificationDoNotReuseConfirmation() {
         let suite = "SwiftyTranscoder.ColorConfirmationTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
