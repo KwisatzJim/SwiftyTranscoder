@@ -20,7 +20,7 @@ struct RestorationVideoAssemblerTests {
         )
         let arguments = assembly.ffmpegArguments
         let filterIndex = try #require(arguments.firstIndex(of: "-vf"))
-        #expect(arguments[filterIndex + 1].hasPrefix("scale=1920:1080:flags=lanczos,setpts="))
+        #expect(arguments[filterIndex + 1].hasPrefix("scale=1920:1080:flags=lanczos,setsar=1/1:max=1000000,setpts="))
     }
 
     @Test func buildsHardwareOnlySilentHEVCCommand() throws {
@@ -34,7 +34,7 @@ struct RestorationVideoAssemblerTests {
         #expect(arguments.contains("-an"))
         #expect(arguments.contains("hvc1"))
         #expect(arguments.contains("24000/1001"))
-        #expect(arguments.contains("setparams=range=limited:color_primaries=smpte170m:color_trc=bt709:colorspace=smpte170m"))
+        #expect(arguments.contains { $0.contains("setparams=range=limited:color_primaries=smpte170m:color_trc=bt709:colorspace=smpte170m") })
         #expect(fixture.assembly.inputPatternURL.lastPathComponent == "frame-%08d.png")
         #expect(fixture.assembly.outputURL.lastPathComponent == "restored-video.partial.mp4")
     }

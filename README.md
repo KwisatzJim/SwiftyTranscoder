@@ -50,6 +50,8 @@ MOV input is supported through the file picker, drag-and-drop, folder import, an
 - Refuse to overwrite existing output, verify aggregate destination free space, and block duplicate output paths before a batch starts.
 - Validate video profile, pixel format, color metadata, dimensions, frame rate, audio format, channel layout, bitrate, duration, and subtitle policy before completing a file.
 - Optional local AI restoration using Lightweight FSRCNN, compact Real-ESRGAN, or detailed Real-ESRGAN, with short previews, a 1080p output cap, sequential batches, and validated audio/subtitle integration.
+- Restoration requires a full constant-frame-timing check (up to 30 seconds during inspection). Variable or unverified timing blocks restoration; ordinary conversion remains available.
+- Restoration preserves non-square pixel proportions, including anamorphic SD sources.
 - Opt-in single-video resume preserves verified completed blocks after cancellation or a force quit; it is available in the GUI and CLI.
 - Restoration progress, measured remaining-time estimates, elapsed time, and average speed. AI remains off by default.
 
@@ -100,6 +102,8 @@ Run the Swift regression tests with:
 ```fish
 swift test
 ```
+
+The media inspector limits metadata output and times out if ffprobe stalls. Choosing another source cancels the older inspection. If optional color or timing checks fail, SwiftyTranscoder keeps their existing conservative fallbacks.
 
 The proposed conversion offers **Re-encode video to HEVC** to encode compatible MP4/M4V/MOV video at its original size using Apple hardware. MKV video already uses this encoding path.
 

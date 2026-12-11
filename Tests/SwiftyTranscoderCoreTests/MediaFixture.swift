@@ -21,7 +21,7 @@ func mediaStream(
     hearingImpaired: Int? = nil,
     profile: String? = nil
 ) -> MediaStream {
-    MediaStream(
+    var stream = MediaStream(
         index: index, codecName: codecName, codecLongName: nil, codecTagString: nil,
         profile: profile, codecType: codecType, width: width, height: height,
         pixelFormat: pixelFormat, colorRange: colorRange, colorSpace: colorSpace,
@@ -32,4 +32,6 @@ func mediaStream(
             isDefault: nil, forced: forced, hearingImpaired: hearingImpaired, attachedPicture: nil
         )
     )
+    stream.hasVerifiedConstantFrameTiming = true
+    return stream
 }

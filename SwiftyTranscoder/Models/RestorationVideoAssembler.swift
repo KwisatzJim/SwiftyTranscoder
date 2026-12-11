@@ -18,12 +18,9 @@ struct RestorationSubtitleBurn: Equatable, Sendable {
     }
 
     var filter: String {
-        let path = sourceURL.path(percentEncoded: false)
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "'", with: "\\'")
-            .replacingOccurrences(of: ":", with: "\\:")
+        let path = FFmpegFilterEscaping.optionValue(sourceURL.path(percentEncoded: false))
         return "setpts=PTS+\(String(format: "%.9f", chunkStartSeconds))/TB,"
-            + "subtitles=filename='\(path)':stream_index=\(subtitleStreamOrdinal):"
+            + "subtitles=filename=\(path):stream_index=\(subtitleStreamOrdinal):"
             + "force_style='FontName=Helvetica,FontSize=22,Outline=2,Shadow=0,MarginV=36',"
             + "setpts=PTS-STARTPTS"
     }
@@ -87,6 +84,7 @@ struct RestorationVideoAssembly: Equatable, Sendable {
         if plan.outputWidth != plan.sourceWidth * 2 || plan.outputHeight != plan.sourceHeight * 2 {
             filters.append("scale=\(plan.outputWidth):\(plan.outputHeight):flags=lanczos")
         }
+        filters.append("setsar=\(plan.outputSampleAspectRatio.replacingOccurrences(of: ":", with: "/")):max=1000000")
         filters += subtitleBurn.map { [$0.filter] } ?? []
         filters.append("setparams=range=limited:color_primaries=\(plan.colorPrimaries):color_trc=\(plan.colorTransfer):colorspace=\(plan.colorSpace)")
         return [
@@ -287,7 +285,8 @@ actor RestorationVideoAssembler: RestorationVideoAssembling {
               video.profile == "Main", video.pixelFormat == "yuv420p" else {
             throw RestorationVideoAssemblerError.invalidVideoFormat
         }
-        guard video.width == assembly.plan.outputWidth,
+        guard PixelAspectRatio.matches(video.sampleAspectRatio, assembly.plan.outputSampleAspectRatio),
+              video.width == assembly.plan.outputWidth,
               video.height == assembly.plan.outputHeight else {
             throw RestorationVideoAssemblerError.changedDimensions
         }

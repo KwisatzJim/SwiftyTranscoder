@@ -18,6 +18,7 @@ enum CommandLineRunner {
                 source.setEventHandler {
                     Task { @MainActor in
                         interruption.requested = true
+                        interruption.inspection?.cancel()
                         controller.cancel()
                         restorationController.cancel()
                     }
@@ -27,7 +28,15 @@ enum CommandLineRunner {
             }
             defer { signals.forEach { $0.cancel() } }
             print("Inspecting: \(source.path)")
-            let inspection = try await MediaProbe().inspect(source)
+            let inspectionTask = Task { try await MediaProbe().inspect(source) }
+            interruption.inspection = inspectionTask
+            let inspection: MediaInspection
+            do {
+                defer { interruption.inspection = nil }
+                inspection = try await inspectionTask.value
+            } catch where interruption.requested {
+                return 130
+            }
             guard !interruption.requested else { return 130 }
             guard let video = inspection.videoStreams.first,
                   let duration = options.audioMode.expectedDuration(in: inspection),
@@ -213,4 +222,5 @@ enum CommandLineRunner {
 @MainActor
 private final class CLIInterruption {
     var requested = false
+    var inspection: Task<MediaInspection, Error>?
 }

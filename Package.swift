@@ -8,8 +8,12 @@ let package = Package(
     targets: [
         .target(
             name: "SwiftyTranscoderCore",
-            path: "SwiftyTranscoder/Models",
-            exclude: ["ConversionPlan.swift"]
+            path: "SwiftyTranscoder",
+            exclude: ["App", "Views", "Assets.xcassets",
+                      "Services/BatchNotificationService.swift", "Services/CommandLineRunner.swift",
+                      "Services/RestorationPreviewController.swift"],
+            sources: ["Models", "Services/VideoConversionCommand.swift",
+                      "Services/VideoConversionController.swift", "Services/MediaProbe.swift"]
         ),
         .testTarget(
             name: "SwiftyTranscoderCoreTests",

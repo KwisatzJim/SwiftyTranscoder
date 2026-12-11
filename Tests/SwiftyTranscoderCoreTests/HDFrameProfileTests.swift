@@ -20,7 +20,7 @@ struct HDFrameProfileTests {
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         #expect(process.terminationStatus == 0)
-        let inspection = try JSONDecoder().decode(MediaInspection.self, from: data)
+        let inspection = try await MediaProbe(bundleURL: ffprobe.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()).inspect(source)
         guard case .eligible(let plan) = RestorationPlanner().plan(for: inspection, method: .lightweightFSRCNN) else {
             Issue.record("Pilot fixture must be eligible")
             return

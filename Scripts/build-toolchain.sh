@@ -85,7 +85,7 @@ echo "Configuring the narrow FFmpeg toolchain…"
     --enable-encoder=hevc_videotoolbox,png,ac3,aac \
     --enable-parser=aac,aac_latm,ac3,h264,hevc,mpegaudio,opus,vorbis \
     --enable-bsf=aac_adtstoasc,extract_extradata,h264_mp4toannexb,hevc_mp4toannexb \
-    --enable-filter=abuffer,abuffersink,aformat,alimiter,anull,aresample,buffer,buffersink,format,scale,setparams,subtitles,volume
+    --enable-filter=abuffer,abuffersink,aformat,alimiter,anull,aresample,buffer,buffersink,format,scale,setparams,setsar,setpts,subtitles,volume
 
 echo "Building FFmpeg ${ffmpeg_version}…"
 make -j"$(sysctl -n hw.logicalcpu)"
@@ -111,6 +111,8 @@ test -x "$ffprobe_bin"
 "$ffmpeg_bin" -hide_banner -decoders | grep -q ' pgssub '
 "$ffmpeg_bin" -hide_banner -decoders | grep -q ' mov_text '
 "$ffmpeg_bin" -hide_banner -filters | grep -q ' subtitles '
+"$ffmpeg_bin" -hide_banner -filters | grep -q ' setsar '
+"$ffmpeg_bin" -hide_banner -filters | grep -q ' setpts '
 "$ffmpeg_bin" -hide_banner -filters | grep -q ' alimiter '
 "$ffmpeg_bin" -hide_banner -filters | grep -q ' setparams '
 "$ffprobe_bin" -hide_banner -version | grep -q "ffprobe version ${ffmpeg_version}"

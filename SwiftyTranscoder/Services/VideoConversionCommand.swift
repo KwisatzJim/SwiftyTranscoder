@@ -156,10 +156,10 @@ struct VideoConversionCommand: Sendable {
                     codec: stream.codecName ?? "unknown"
                 )
             }
-            let escapedSource = Self.escapeFilterValue(
+            let escapedSource = FFmpegFilterEscaping.optionValue(
                 sourceURL.path(percentEncoded: false)
             )
-            videoFilters.append("subtitles=filename='\(escapedSource)':stream_index=\(subtitleOrdinal):force_style='FontName=Helvetica,FontSize=22,Outline=2,Shadow=0,MarginV=36'")
+            videoFilters.append("subtitles=filename=\(escapedSource):stream_index=\(subtitleOrdinal):force_style='FontName=Helvetica,FontSize=22,Outline=2,Shadow=0,MarginV=36'")
             burnedSubtitleStreamIndex = streamIndex
         case .omit:
             burnedSubtitleStreamIndex = nil
@@ -271,12 +271,7 @@ struct VideoConversionCommand: Sendable {
         self.arguments = arguments
     }
 
-    private static func escapeFilterValue(_ value: String) -> String {
-        value
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "'", with: "\\'")
-            .replacingOccurrences(of: ":", with: "\\:")
-    }
+
 }
 
 private extension Collection {
