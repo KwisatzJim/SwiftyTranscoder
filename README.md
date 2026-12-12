@@ -4,9 +4,9 @@ SwiftyTranscoder is a native macOS SwiftUI application for turning MKV and compa
 
 ## Download and install
 
-Download **SwiftyTranscoder_1.8.3_arm64.dmg** from [the latest release](https://github.com/KwisatzJim/SwiftyTranscoder/releases/latest), open it, and drag the app to **Applications**. Requires an Apple Silicon Mac running macOS 14 or later.
+Download **SwiftyTranscoder_1.8.4_arm64.dmg** from [the latest release](https://github.com/KwisatzJim/SwiftyTranscoder/releases/latest), open it, and drag the app to **Applications**. Requires an Apple Silicon Mac running macOS 14 or later.
 
-The latest release is signed with Developer ID and notarized by Apple, with the notarization ticket attached for offline verification. Installation and conversion were also confirmed on a second Mac (Neo). The release includes a SHA-256 checksum, its CLI launcher, and usage instructions. FFmpeg and the AI models are bundled; Python and Homebrew are not required to run the app.
+The latest release is signed with Developer ID and notarized by Apple, with the notarization ticket attached for offline verification. The release includes a SHA-256 checksum, its CLI launcher, and usage instructions. FFmpeg and the AI models are bundled; Python and Homebrew are not required to run the app.
 
 ## Command-line interface
 
@@ -108,6 +108,8 @@ The media inspector limits metadata output and times out if ffprobe stalls. Choo
 The proposed conversion offers **Re-encode video to HEVC** to encode compatible MP4/M4V/MOV video at its original size using Apple hardware. MKV video already uses this encoding path.
 
 ## Local releases
+
+Version 1.8.4 (22) fixes media inspection, anamorphic sizing, maintenance of constant frame timing in restoration, and cancellation. See [1.8.4 release notes](Documentation/Release-1.8.4.md).
 
 Version 1.8.3 (21) adds explicit HEVC re-encoding in the GUI and CLI, and checked SDR BT.709 confirmation for untagged MP4. See [1.8.3 release notes](Documentation/Release-1.8.3.md).
 
