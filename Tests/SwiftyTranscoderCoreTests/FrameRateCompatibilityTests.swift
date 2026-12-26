@@ -7,6 +7,13 @@ struct FrameRateCompatibilityTests {
         #expect(FrameRateCompatibility.matches(source: "30000/1001", output: "60000/2002"))
     }
 
+    @Test func permitsMeasuredHDRCopyRoundingButRejectsActualRateChanges() {
+        #expect(FrameRateCompatibility.matches(source: "24/1", output: "48000/1999", hdrCopyDuration: 2))
+        #expect(!FrameRateCompatibility.matches(source: "24/1", output: "48000/1999"))
+        #expect(!FrameRateCompatibility.matches(source: "24/1", output: "24000/1001", hdrCopyDuration: 2))
+        #expect(!FrameRateCompatibility.matches(source: "24/1", output: "48000/1999", hdrCopyDuration: 120))
+    }
+
     @Test func rejectsChangedFrameRates() {
         #expect(!FrameRateCompatibility.matches(source: "30000/1001", output: "30/1"))
         #expect(!FrameRateCompatibility.matches(source: "24/1", output: "25/1"))

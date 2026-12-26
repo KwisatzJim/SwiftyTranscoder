@@ -25,6 +25,7 @@ final class VideoConversionController: ObservableObject {
     private var conversionStartedAt: Date?
     private var systemActivity: NSObjectProtocol?
     private var cancellationRequested = false
+    private var hdrVerification: Task<Void, Error>?
     private let diagnostics = LockedTextBuffer()
 
     var isActive: Bool {
@@ -126,6 +127,7 @@ final class VideoConversionController: ObservableObject {
         cancellationRequested = true
         phase = .cancelling
         process?.terminate()
+        hdrVerification?.cancel()
     }
 
     func reset() {
@@ -216,6 +218,27 @@ final class VideoConversionController: ObservableObject {
                 expectedDurationSeconds: expectedDurationSeconds
             )
 
+            if colorSelection == .preserveHDR, let outputVideo = outputInspection.videoStreams.first {
+                let verification = Task.detached(priority: .userInitiated) {
+                    let sourceHash = try Self.videoStreamHash(
+                        command.sourceURL, streamIndex: expectedVideo.index, executable: command.executableURL
+                    )
+                    let outputHash = try Self.videoStreamHash(
+                        command.partialOutputURL, streamIndex: outputVideo.index, executable: command.executableURL
+                    )
+                    guard sourceHash == outputHash else {
+                        throw VideoConversionControllerError.changedHDRPicture
+                    }
+                }
+                hdrVerification = verification
+                defer { hdrVerification = nil }
+                try await verification.value
+            }
+
+            guard !cancellationRequested else {
+                phase = .cancelled(partialOutput: existingPartialURL(command.partialOutputURL))
+                return
+            }
             guard !FileManager.default.fileExists(
                 atPath: command.finalOutputURL.path(percentEncoded: false)
             ) else {
@@ -240,6 +263,24 @@ final class VideoConversionController: ObservableObject {
                 partialOutput: existingPartialURL(command.partialOutputURL)
             )
         }
+    }
+
+    private nonisolated static func videoStreamHash(
+        _ file: URL, streamIndex: Int, executable: URL
+    ) throws -> String {
+        let accessGranted = file.startAccessingSecurityScopedResource()
+        defer { if accessGranted { file.stopAccessingSecurityScopedResource() } }
+        let result = try ProbeProcess.run(
+            executable, ["-v", "error", "-nostdin", "-xerror", "-i", file.path(percentEncoded: false),
+                         "-map", "0:\(streamIndex)", "-c:v", "copy", "-f", "hash", "-hash", "sha256", "-"],
+            timeout: .seconds(1800), outputLimit: 4096
+        )
+        let hash = String(decoding: result.output, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard result.status == 0,
+              hash.range(of: "^SHA256=[0-9a-f]{64}$", options: .regularExpression) != nil else {
+            throw VideoConversionControllerError.couldNotVerifyHDRPicture
+        }
+        return hash
     }
 
     private func updateProgress(_ value: Double) {
@@ -299,7 +340,8 @@ final class VideoConversionController: ObservableObject {
             )
         }
         let expectedCodec = videoMode == .copyVideo ? expectedVideo.codecName : "hevc"
-        let expectedTag = videoMode == .copyVideo ? expectedVideo.codecTagString : "hvc1"
+        let expectedTag = videoMode == .copyVideo && colorSelection != .preserveHDR
+            ? expectedVideo.codecTagString : "hvc1"
         guard outputVideo.codecName == expectedCodec,
               outputVideo.codecTagString == expectedTag else {
             throw VideoConversionControllerError.invalidCodec(
@@ -329,11 +371,29 @@ final class VideoConversionController: ObservableObject {
               outputVideo.colorPrimaries == expectedColor.2 else {
             throw VideoConversionControllerError.changedColorMetadata
         }
+        if colorSelection == .preserveHDR {
+            let sourceMetadata = Set((expectedVideo.sideDataList ?? []).filter(\.indicatesHDR))
+            let outputMetadata = Set((outputVideo.sideDataList ?? []).filter(\.indicatesHDR))
+            guard ColorSelection(video: outputVideo) == .preserveHDR,
+                  sourceMetadata == outputMetadata,
+                  outputVideo.colorRange == expectedVideo.colorRange else {
+                throw VideoConversionControllerError.changedColorMetadata
+            }
+            let sourceAspect = expectedVideo.sampleAspectRatio ?? "1:1"
+            let outputAspect = outputVideo.sampleAspectRatio ?? "1:1"
+            guard sourceAspect == outputAspect else {
+                throw VideoConversionControllerError.changedDimensions
+            }
+        }
         guard outputVideo.width == outputWidth,
               outputVideo.height == outputHeight else {
             throw VideoConversionControllerError.changedDimensions
         }
-        guard FrameRateCompatibility.matches(source: expectedVideo.averageFrameRate, output: outputVideo.averageFrameRate) else {
+        guard FrameRateCompatibility.matches(
+            source: expectedVideo.averageFrameRate,
+            output: outputVideo.averageFrameRate,
+            hdrCopyDuration: colorSelection == .preserveHDR ? expectedDurationSeconds : nil
+        ) else {
             throw VideoConversionControllerError.changedFrameRate(
                 expected: expectedVideo.averageFrameRate ?? "unknown",
                 actual: outputVideo.averageFrameRate ?? "unknown"
@@ -502,6 +562,8 @@ enum VideoConversionControllerError: LocalizedError {
         actualPixelFormat: String
     )
     case changedColorMetadata
+    case couldNotVerifyHDRPicture
+    case changedHDRPicture
     case invalidAudioStreamCount(expected: Int, count: Int)
     case invalidAudio(expected: String, codec: String, layout: String, sampleRate: String, bitRate: String)
     case invalidSecondaryAudio(codec: String, layout: String, sampleRate: String, bitRate: String)
@@ -530,6 +592,10 @@ enum VideoConversionControllerError: LocalizedError {
             "Expected \(expectedProfile) \(expectedPixelFormat), but found \(actualProfile) \(actualPixelFormat)."
         case .changedColorMetadata:
             "The output color metadata does not match the approved source metadata."
+        case .couldNotVerifyHDRPicture:
+            "The copied HDR picture could not be verified."
+        case .changedHDRPicture:
+            "The HDR picture differs from the source video stream."
         case .invalidAudioStreamCount(let expected, let count):
             "Expected \(expected) output audio stream(s) but found \(count)."
         case .invalidAudio(let expected, let codec, let layout, let sampleRate, let bitRate):

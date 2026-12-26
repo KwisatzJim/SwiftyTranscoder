@@ -106,7 +106,9 @@ struct CLIArguments: Equatable, Sendable {
 
     static let usage = """
     Usage: swiftytranscoder INPUT --preset plex --output OUTPUT.mp4 [options]
-    Input: MKV, or compatible SDR H.264/HEVC MP4/M4V/MOV.
+    Input: MKV, MP4, M4V, or MOV with compatible H.264/HEVC video.
+    Confirmed HEVC HDR is copied unchanged at source resolution. Omit subtitles.
+    HDR cannot be resized, re-encoded, or used for AI restoration.
     Plex defaults: protected +6 dB gain, primary AC-3, optional AAC stereo on.
     MP4/M4V/MOV video is copied unless resizing, burning subtitles, or re-encoding; otherwise hardware HEVC.
     --restore lightweight enables explicit AI restoration with hardware HEVC output.

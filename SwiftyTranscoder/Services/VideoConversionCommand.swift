@@ -75,7 +75,19 @@ struct VideoConversionCommand: Sendable {
         let burnsSubtitles: Bool
         if case .burnIn = subtitleSelection { burnsSubtitles = true }
         else { burnsSubtitles = false }
-        videoMode = isMP4Source && !forceReencode && colorSelection != .confirmUntaggedAsBT709 && !scalesVideo && !burnsSubtitles ? .copyVideo : .transcodeToHEVC
+        let preserveHDR = colorSelection == .preserveHDR
+        if preserveHDR {
+            let pictureStreams = inspection.videoStreams.filter { $0.disposition?.attachedPicture != 1 }
+            guard pictureStreams.map(\.index) == [video.index] else {
+                throw VideoConversionCommandError.ambiguousHDRVideo
+            }
+            guard !forceReencode, !scalesVideo, !burnsSubtitles else {
+                throw VideoConversionCommandError.hdrRequiresUnchangedPicture
+            }
+        }
+        let canCopyMP4 = isMP4Source && !forceReencode && colorSelection != .confirmUntaggedAsBT709
+            && !scalesVideo && !burnsSubtitles
+        videoMode = preserveHDR || canCopyMP4 ? .copyVideo : .transcodeToHEVC
 
         guard ["h264", "hevc"].contains(video.codecName?.lowercased()) else {
             throw VideoConversionCommandError.unsupportedCodec(
@@ -91,9 +103,16 @@ struct VideoConversionCommand: Sendable {
             )
         }
 
-        let sourceDynamicRange = VideoSummary(stream: video).dynamicRange
-        guard colorSelection == .preserveConfirmedSDR && sourceDynamicRange == "SDR"
-                || ["mkv", "mp4"].contains(sourceURL.pathExtension.lowercased()) && colorSelection == .confirmUntaggedAsBT709 && sourceDynamicRange == "Not identified" else {
+        let detectedColor = ColorSelection(video: video)
+        if detectedColor == .unsupportedHDR {
+            throw VideoConversionCommandError.unsupportedHDRCodec
+        }
+        let confirmedSDR = colorSelection == .preserveConfirmedSDR && detectedColor == .preserveConfirmedSDR
+        let confirmedHDR = preserveHDR && detectedColor == .preserveHDR
+        let assumedSDR = ["mkv", "mp4"].contains(sourceURL.pathExtension.lowercased())
+            && colorSelection == .confirmUntaggedAsBT709
+            && VideoSummary(stream: video).dynamicRange == "Not identified"
+        guard confirmedSDR || confirmedHDR || assumedSDR else {
             throw VideoConversionCommandError.unconfirmedColor(
                 file: sourceURL.lastPathComponent
             )
@@ -202,7 +221,7 @@ struct VideoConversionCommand: Sendable {
             "-nostdin",
             "-n",
             "-i", sourceURL.path(percentEncoded: false),
-            "-map", "0:v:0",
+            "-map", "0:\(video.index)",
             "-sn",
             "-dn",
         ]
@@ -215,6 +234,9 @@ struct VideoConversionCommand: Sendable {
         }
         if videoMode == .copyVideo {
             arguments += ["-c:v", "copy"]
+            if preserveHDR {
+                arguments += ["-tag:v", "hvc1", "-strict", "unofficial"]
+            }
         } else {
             arguments += [
                 "-c:v", "hevc_videotoolbox",
@@ -287,6 +309,9 @@ enum VideoConversionCommandError: LocalizedError {
     case unsupportedCodec(file: String, codec: String)
     case unsupportedPixelFormat(file: String, pixelFormat: String)
     case unconfirmedColor(file: String)
+    case ambiguousHDRVideo
+    case hdrRequiresUnchangedPicture
+    case unsupportedHDRCodec
     case outputNotSelected
     case outputExists(file: String)
     case cannotCheckDiskSpace
@@ -308,9 +333,15 @@ enum VideoConversionCommandError: LocalizedError {
         case .unsupportedCodec(let file, let codec):
             "\(file) uses unsupported video codec \(codec). The first conversion path supports H.264 and HEVC only."
         case .unsupportedPixelFormat(let file, let pixelFormat):
-            "\(file) uses \(pixelFormat). Conversion supports confirmed SDR yuv420p, yuvj420p (full range), and yuv420p10le sources only."
+            "\(file) uses \(pixelFormat). Conversion supports yuv420p, yuvj420p (full range), and yuv420p10le sources only."
         case .unconfirmedColor(let file):
-            "\(file) is not explicitly identified as SDR. Conversion is blocked to avoid losing or changing important color information."
+            "The color metadata for \(file) could not be confirmed. Conversion is blocked to preserve the source colors."
+        case .ambiguousHDRVideo:
+            "HDR copying requires a single picture stream. Multiple video streams may contain separate HDR layers."
+        case .hdrRequiresUnchangedPicture:
+            "HDR requires copying the picture unchanged. Use the original size, turn off re-encoding, and omit subtitles."
+        case .unsupportedHDRCodec:
+            "HDR stream copy requires HEVC video."
         case .outputNotSelected:
             "Choose an output folder before conversion."
         case .outputExists(let file):

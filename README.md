@@ -1,6 +1,12 @@
 # SwiftyTranscoder
 
-SwiftyTranscoder is a native macOS SwiftUI application for turning MKV and compatible MP4 sources into understandable, Plex-friendly MP4 files. It inspects every source first, explains every automatic choice, and uses Apple VideoToolbox hardware encoding for HEVC output.
+SwiftyTranscoder is a native macOS SwiftUI application for turning compatible MKV, MP4, M4V, and MOV sources into understandable, Plex-friendly MP4 files. It inspects every source first, explains every automatic choice, and uses Apple VideoToolbox hardware encoding when it needs to re-encode video.
+
+## Preserving HDR
+
+For compatible HEVC HDR sources with a single picture stream, select original resolution and omit subtitles. SwiftyTranscoder copies the compressed video and converts audio with the selected preset unless you choose video-only output. This preserves compatible HDR10, HLG, and Dolby Vision video at its original bitrate. HDR copy excludes resizing, forced re-encoding, SDR confirmation, subtitle burn-in, and AI restoration.
+
+Before saving the final MP4, SwiftyTranscoder checks the video SHA-256 and HDR metadata. It compares fractions in mastering display metadata by value. For example, MKV can report peak luminance as `1000/1` and MP4 as `10000000/10000`. Both mean 1,000 nits. A genuine change in luminance fails validation.
 
 ## Download and install
 
@@ -29,7 +35,7 @@ Source files are always read-only. Conversion is written to a clearly named `.pa
 
 ## Current capabilities
 
-MOV input is supported through the file picker, drag-and-drop, folder import, and command line. Like MP4/M4V, MOV requires compatible SDR H.264/HEVC video; source video is copied unless resizing is selected. Output remains MP4.
+MOV input is supported through the file picker, drag-and-drop, folder import, and command line. Like MP4 and M4V, MOV supports compatible H.264 or HEVC SDR video and HEVC HDR copy. For SDR, resizing, subtitle burn-in, or forced re-encoding triggers hardware encoding. Output remains MP4.
 
 - Inspect MKV video, audio, subtitles, chapters, attachments, duration, size, and bitrate with `ffprobe`.
 - Convert H.264 and HEVC SDR sources to hardware-encoded HEVC MP4 with the Apple-compatible `hvc1` tag.
@@ -105,7 +111,7 @@ swift test
 
 The media inspector limits metadata output and times out if ffprobe stalls. Choosing another source cancels the older inspection. If optional color or timing checks fail, SwiftyTranscoder keeps their existing conservative fallbacks.
 
-The proposed conversion offers **Re-encode video to HEVC** to encode compatible MP4/M4V/MOV video at its original size using Apple hardware. MKV video already uses this encoding path.
+The proposed conversion offers **Re-encode video to HEVC** to encode compatible MP4/M4V/MOV video at its original size using Apple hardware. SDR video in MKV already uses this encoding path. Compatible HEVC HDR video uses stream copy in all four containers.
 
 ## Local releases
 
@@ -176,10 +182,10 @@ Use **Choose Folder…** to load the MKV, MP4, and M4V files directly inside a f
 
 | Area | Supported behavior |
 | --- | --- |
-| Source container | Matroska/MKV or compatible MP4/M4V; multiple sources may be reviewed first and then converted as an unattended sequential batch |
-| Source video | H.264 or HEVC; `yuv420p` or `yuv420p10le`; confirmed SDR or explicitly user-confirmed untagged SDR |
-| Output video | HEVC Main/Main10 in MP4, `hvc1`, VideoToolbox hardware only |
-| MP4 video behavior | Copy compatible H.264/HEVC video unchanged when only audio is processed |
+| Source container | Matroska/MKV or compatible MP4/M4V/MOV; multiple sources may be reviewed first and then converted as an unattended sequential batch |
+| Source video | H.264 or HEVC for SDR, HEVC for HDR. Supported pixel formats include `yuv420p`, `yuvj420p`, and `yuv420p10le`. |
+| Output video | MP4 with copied video or VideoToolbox HEVC Main/Main10. HDR copy uses the `hvc1` tag. |
+| Video copy | Compatible HEVC HDR from all four containers at original size. Compatible SDR from MP4, M4V, or MOV when no picture changes or forced re-encoding are requested. |
 | Source audio | AAC, E-AC-3, AC-3, or DTS when decoded by FFmpeg; mono, stereo, or 5.1 layouts |
 | Output audio | Primary/default AC-3 mono 96 kb/s, stereo 192 kb/s, or 5.1 224 kb/s at 48 kHz; optional secondary/non-default AAC stereo at 192 kb/s |
 | Gain | Optional +6 dB with a -4 dBFS pre-encode limiter ceiling |
@@ -189,7 +195,7 @@ Use **Choose Folder…** to load the MKV, MP4, and M4V files directly inside a f
 ## Intentional limitations
 
 - HDR, HLG, Dolby Vision, and unknown color are never silently converted to SDR.
-- If deeper inspection cannot identify the color metadata, supported untagged MKV conversion requires explicit SDR/BT.709 confirmation (or a matching saved confirmation in the GUI). This labels the output; it does not reconstruct missing color information or perform HDR-to-SDR tone mapping. Untagged MP4/M4V/MOV remains blocked by the existing ordinary-conversion checks.
+- If deeper inspection cannot identify the color metadata, supported untagged MKV or MP4 conversion requires explicit SDR/BT.709 confirmation (or a matching saved confirmation in the GUI). This labels the output; it does not reconstruct missing color information or perform HDR-to-SDR tone mapping. Untagged M4V and MOV remain blocked by the existing ordinary-conversion checks.
 - Atmos and DTS are not preserved as advanced formats when converted to ordinary AC-3 compatibility audio.
 - PGS/VobSub burn-in and subtitle OCR are not implemented.
 - Selectable MP4 subtitle output is not implemented; supported subtitles are either burned in or omitted.
@@ -246,4 +252,4 @@ these changes; batch resume remains a later enhancement.
 
 Original SwiftyTranscoder code is available under the [MIT license](LICENSE). Bundled third-party software and AI models keep their own licenses; see [Third-party components](Documentation/ThirdPartyComponents.md). Release downloads include component source archives and notices as well as the installer.
 
-Use `--force-reencode` to encode compatible video to Apple hardware HEVC even at its original size (ordinary conversion only). `--assume-bt709` also re-encodes untagged MKV/MP4 after you confirm it is SDR BT.709; HDR, unsupported codecs, and unsupported pixel formats remain refused.
+Use `--force-reencode` to encode compatible video to Apple hardware HEVC even at its original size (ordinary conversion only). `--assume-bt709` also re-encodes untagged MKV/MP4 after you confirm it is SDR BT.709; HDR requires the original-resolution stream-copy path. Unsupported codecs and pixel formats remain refused.

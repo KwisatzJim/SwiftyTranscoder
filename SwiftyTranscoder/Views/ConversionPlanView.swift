@@ -33,7 +33,7 @@ struct ConversionPlanView: View {
                         Toggle("Re-encode video to HEVC", isOn: $forceReencode)
                             .toggleStyle(.switch)
                             .disabled(!allowsAudioRemoval)
-                            .help("Encode video using Apple hardware even at its original size. MKV video is always re-encoded.")
+                            .help("Encode video using Apple hardware even at its original size. HDR HEVC video is copied unchanged and cannot be re-encoded.")
                             .gridColumnAlignment(.leading)
                     }
                     .font(.callout)

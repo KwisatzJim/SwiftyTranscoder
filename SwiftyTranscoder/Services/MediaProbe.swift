@@ -161,7 +161,7 @@ enum MediaProbeError: LocalizedError {
     }
 }
 
-private enum ProbeProcess {
+enum ProbeProcess {
     struct Result {
         let status: Int32
         let output: Data

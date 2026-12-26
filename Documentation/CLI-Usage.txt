@@ -29,7 +29,17 @@ unless resizing, subtitle burn-in, or --force-reencode is selected, and re-encod
 Ordinary subtitle burn-in supports SubRip and MP4 timed text (mov_text).
 Subtitle-bearing inputs require --subtitles omit or --subtitles INDEX.
 Untagged MKV/MP4 SDR needs --assume-bt709 after confirming its color; this re-encodes
-video with BT.709 tags. HDR and unsupported codecs/pixel formats remain refused.
+video with BT.709 tags.
+
+For compatible HEVC HDR in MKV, MP4, M4V, or MOV, use original resolution
+and omit subtitles. The source must have a single picture stream.
+swiftytranscoder "/path/to/hdr.mkv" --resolution original --subtitles omit --output "/path/to/hdr.mp4"
+The app copies the video and checks its SHA-256 and HDR metadata before saving.
+Equivalent fractions such as 1000/1 and 10000000/10000 describe the same
+peak brightness. A change in the actual value fails validation.
+HDR copy excludes resizing, subtitle burn-in, --force-reencode,
+--assume-bt709, and --restore.
+
 Use --force-reencode to encode video to Apple hardware HEVC at its original size.
 This option applies to ordinary conversion and cannot be combined with --restore.
 Existing destinations and partial files are refused; output must end in .mp4.
@@ -64,7 +74,8 @@ with a saved job folder beside the chosen output. Batch resume is not exposed ye
 
 Video-only ordinary conversion (1.6.0 and later):
 swiftytranscoder "/path/to/input.mp4" --audio omit --output "/path/to/video-only.mp4"
-This removes every audio track and ignores gain/AAC settings. Compatible MP4/M4V
-video is copied unchanged; MKV follows the existing hardware HEVC conversion.
+This removes every audio track and ignores gain/AAC settings. The same video
+rules apply. Compatible HEVC HDR is copied unchanged, including from MKV.
+SDR MKV uses hardware HEVC encoding.
 Already-silent inputs are supported with --audio omit. This option currently
 applies to ordinary conversion and cannot be combined with --restore.

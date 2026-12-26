@@ -44,7 +44,9 @@ struct ConversionPlan: Sendable {
         else { burnsSubtitles = false }
         videoFormat = restorationPlan.map {
             "\($0.method.rawValue), then HEVC using Apple hardware"
-        } ?? (isMP4Source && !forceReencode && colorSelection != .confirmUntaggedAsBT709 && !scalesVideo && !burnsSubtitles
+        } ?? (colorSelection == .preserveHDR
+            ? "Copy source HEVC video and HDR metadata unchanged"
+            : isMP4Source && !forceReencode && colorSelection != .confirmUntaggedAsBT709 && !scalesVideo && !burnsSubtitles
             ? "Copy source video unchanged (no re-encoding)"
             : burnsSubtitles ? "HEVC using Apple hardware (re-encode to burn subtitles)" : "HEVC using Apple hardware")
         let ordinaryDimensions = scalesVideo && dimensions != nil
@@ -134,6 +136,7 @@ enum ColorSelection: Hashable, Sendable {
     case preserveConfirmedSDR
     case confirmUntaggedAsBT709
     case needsConfirmation
+    case preserveHDR
     case unsupportedHDR
 
     init(video: MediaStream?) {
@@ -143,7 +146,8 @@ enum ColorSelection: Hashable, Sendable {
         }
         switch VideoSummary(stream: video).dynamicRange {
         case "SDR": self = .preserveConfirmedSDR
-        case "HDR (PQ)", "HDR (HLG)", "HDR (metadata)": self = .unsupportedHDR
+        case "HDR (PQ)", "HDR (HLG)", "HDR (metadata)":
+            self = video.codecName?.lowercased() == "hevc" ? .preserveHDR : .unsupportedHDR
         default: self = .needsConfirmation
         }
     }
@@ -153,7 +157,8 @@ enum ColorSelection: Hashable, Sendable {
         case .preserveConfirmedSDR: "Preserve confirmed source SDR metadata"
         case .confirmUntaggedAsBT709: "User-confirmed SDR; tag output as BT.709"
         case .needsConfirmation: "Missing metadata—confirmation required"
-        case .unsupportedHDR: "HDR conversion is not supported"
+        case .preserveHDR: "Preserve source HDR metadata with an unchanged video stream"
+        case .unsupportedHDR: "HDR stream copy requires HEVC video"
         }
     }
 }

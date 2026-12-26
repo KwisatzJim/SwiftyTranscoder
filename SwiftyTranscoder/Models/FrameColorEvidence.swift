@@ -1,8 +1,44 @@
 import Foundation
 
-struct ColorSideData: Decodable, Sendable {
+struct ColorSideData: Decodable, Hashable, Sendable {
     let type: String
-    enum CodingKeys: String, CodingKey { case type = "side_data_type" }
+    private let fields: [String: String]
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: Field.self)
+        type = try values.decode(String.self, forKey: Field(stringValue: "side_data_type"))
+        var decodedFields = [String: String]()
+        for key in values.allKeys where key.stringValue != "side_data_type" {
+            if let text = try? values.decode(String.self, forKey: key) {
+                decodedFields[key.stringValue] = type == "Mastering display metadata"
+                    ? Self.reducedFraction(text) : text
+            } else if let number = try? values.decode(Int.self, forKey: key) {
+                decodedFields[key.stringValue] = String(number)
+            }
+        }
+        fields = decodedFields
+    }
+
+    // FFprobe uses different denominators for the same MKV and MP4 mastering values.
+    // Reduce before hashing so Set equality stays exact, even for small differences.
+    private static func reducedFraction(_ text: String) -> String {
+        let parts = text.split(separator: "/", omittingEmptySubsequences: false)
+        guard parts.count == 2, let numerator = UInt64(parts[0]),
+              let denominator = UInt64(parts[1]), denominator > 0 else { return text }
+        var divisor = numerator
+        var remainder = denominator
+        while remainder != 0 {
+            (divisor, remainder) = (remainder, divisor % remainder)
+        }
+        return "\(numerator / divisor)/\(denominator / divisor)"
+    }
+
+    private struct Field: CodingKey {
+        let stringValue: String
+        var intValue: Int? { nil }
+        init(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { return nil }
+    }
 
     var indicatesHDR: Bool {
         let value = type.lowercased()

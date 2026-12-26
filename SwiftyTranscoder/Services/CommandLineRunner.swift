@@ -51,8 +51,14 @@ enum CommandLineRunner {
                 }
                 color = .confirmUntaggedAsBT709
             }
-            guard color == .preserveConfirmedSDR || color == .confirmUntaggedAsBT709 else {
-                throw CLIUsageError("HDR is unsupported. Untagged MKV/MP4 needs explicit --assume-bt709 confirmation; untagged M4V/MOV is unsupported.")
+            guard color != .needsConfirmation else {
+                throw CLIUsageError("Untagged MKV/MP4 needs explicit --assume-bt709 confirmation. Untagged M4V/MOV is unsupported.")
+            }
+            if color == .unsupportedHDR {
+                throw CLIUsageError("HDR stream copy requires HEVC video.")
+            }
+            if color == .preserveHDR, options.restorationMethod != nil {
+                throw CLIUsageError("HDR stream copy does not support AI restoration.")
             }
             guard options.subtitles != nil || inspection.subtitleStreams.isEmpty else {
                 let tracks = inspection.subtitleStreams.map { "\($0.index): \($0.codecName ?? "unknown")" }.joined(separator: ", ")
@@ -100,7 +106,11 @@ enum CommandLineRunner {
             } else {
                 restorationPlan = nil
                 if let width = command.outputWidth, let height = command.outputHeight { print("Dimensions: \(width)×\(height)") }
-                print("Video: \(command.videoMode == .copyVideo ? "copy unchanged" : "Apple hardware HEVC")")
+                if color == .preserveHDR {
+                    print("Video: copy unchanged (preserve HDR)")
+                } else {
+                    print("Video: \(command.videoMode == .copyVideo ? "copy unchanged" : "Apple hardware HEVC")")
+                }
             }
             if options.audioMode == .omit { print("Audio: omit all tracks (video only; gain and AAC disabled)") }
             else { print("Audio: primary AC-3; protected gain \(options.gainDB) dB; AAC stereo \(options.aacStereo ? "on" : "off")") }
